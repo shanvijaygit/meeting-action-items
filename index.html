@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Meeting Action Items</title>
+  <style>
+    :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, sans-serif; color: #172033; background: #f4f6fb; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 880px; padding: 48px 22px 72px; margin: auto; }
+    .eyebrow { color: #6051c7; font-size: .78rem; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+    h1 { margin: 10px 0; font-size: clamp(2rem, 5vw, 3.2rem); letter-spacing: -.04em; }
+    .intro { max-width: 650px; color: #5d677c; line-height: 1.65; }
+    .panel { margin-top: 26px; padding: 24px; border: 1px solid #e1e5ef; border-radius: 18px; background: white; box-shadow: 0 8px 26px #1720330b; }
+    .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    label { display: block; margin: 18px 0 8px; font-size: .9rem; font-weight: 700; }
+    select, textarea { width: 100%; padding: 12px 14px; border: 1px solid #d5dae6; border-radius: 10px; background: #fff; color: inherit; font: inherit; }
+    textarea { min-height: 190px; resize: vertical; line-height: 1.55; }
+    button { padding: 11px 16px; border: 0; border-radius: 9px; background: #6051c7; color: white; font: inherit; font-weight: 700; cursor: pointer; }
+    button.secondary { background: #eceafb; color: #4739a8; }
+    button:disabled { opacity: .6; cursor: wait; }
+    .hint, #status { color: #687287; font-size: .86rem; line-height: 1.5; }
+    #status { min-height: 1.5em; margin: 14px 0 0; }
+    #results { margin-top: 22px; }
+    .result-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+    .result-head h2 { font-size: 1.2rem; }
+    .badge { padding: 5px 9px; border-radius: 20px; background: #eff0fa; color: #5143b5; font-size: .75rem; font-weight: 750; }
+    .item { margin: 10px 0; padding: 15px; border: 1px solid #e5e8f0; border-radius: 12px; }
+    .task { margin: 0 0 10px; font-weight: 720; }
+    .meta { display: flex; gap: 8px; flex-wrap: wrap; color: #4f5b71; font-size: .85rem; }
+    blockquote { margin: 11px 0 0; padding-left: 12px; border-left: 3px solid #d7d2fa; color: #697287; font-size: .88rem; }
+    .empty { color: #5d677c; padding: 16px 0; }
+    @media (max-width: 520px) { main { padding-top: 30px; } .panel { padding: 17px; } }
+  </style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">A useful meeting follow-up</div>
+  <h1>Leave with clear next steps.</h1>
+  <p class="intro">Paste a meeting transcript to find only accepted commitments, with owners, deadlines, and a quote that supports each item.</p>
+  <section class="panel" aria-label="Transcript analyzer">
+    <div class="row">
+      <button id="demo-mode" class="secondary" type="button">Demo mode · no key</button>
+      <button id="llm-mode" type="button">Use LLM</button>
+      <span id="mode-note" class="hint">Fixture output for sample transcripts.</span>
+    </div>
+    <label for="example">Try a sample meeting</label>
+    <select id="example"><option value="">Loading examples…</option></select>
+    <label for="transcript">Transcript</label>
+    <textarea id="transcript" placeholder="Paste transcript text here…"></textarea>
+    <div class="row" style="margin-top:14px">
+      <button id="extract" type="button">Extract in demo mode</button>
+      <span class="hint">Demo uses saved example outputs. Custom transcript analysis requires a server-side API key.</span>
+    </div>
+    <p id="status" role="status" aria-live="polite"></p>
+    <div id="results"></div>
+  </section>
+</main>
+<script>
+  const exampleSelect = document.querySelector("#example");
+  const transcript = document.querySelector("#transcript");
+  const extractButton = document.querySelector("#extract");
+  const status = document.querySelector("#status");
+  const results = document.querySelector("#results");
+  let examples = [];
+  let mode = "demo";
+
+  function setMode(nextMode) {
+    mode = nextMode;
+    extractButton.textContent = mode === "demo" ? "Extract in demo mode" : "Analyze with LLM";
+    document.querySelector("#mode-note").textContent = mode === "demo"
+      ? "Fixture output for sample transcripts; no model call."
+      : "Calls the configured LLM provider; your key stays on the server.";
+    status.textContent = "";
+    results.replaceChildren();
+  }
+  document.querySelector("#demo-mode").addEventListener("click", () => setMode("demo"));
+  document.querySelector("#llm-mode").addEventListener("click", () => setMode("llm"));
+  exampleSelect.addEventListener("change", () => {
+    const example = examples.find(item => item.id === exampleSelect.value);
+    if (example) transcript.value = example.transcript;
+  });
+
+  function render(data) {
+    results.replaceChildren();
+    const header = document.createElement("div");
+    header.className = "result-head";
+    const title = document.createElement("h2");
+    title.textContent = "Action items";
+    const badge = document.createElement("span");
+    badge.className = "badge";
+    badge.textContent = data.mode === "demo" ? "SAVED DEMO OUTPUT" : "LLM RESULT";
+    header.append(title, badge);
+    results.append(header);
+    if (!data.action_items.length) {
+      const empty = document.createElement("p");
+      empty.className = "empty";
+      empty.textContent = "No explicit accepted commitments found.";
+      results.append(empty);
+      return;
+    }
+    data.action_items.forEach(item => {
+      const card = document.createElement("article");
+      card.className = "item";
+      const task = document.createElement("p");
+      task.className = "task";
+      task.textContent = item.task;
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      meta.textContent = `Owner: ${item.owner || "Unassigned"} · Due: ${item.due_date || "Not stated"}`;
+      card.append(task, meta);
+      if (item.evidence) {
+        const quote = document.createElement("blockquote");
+        quote.textContent = `“${item.evidence}”`;
+        card.append(quote);
+      }
+      results.append(card);
+    });
+  }
+
+  extractButton.addEventListener("click", async () => {
+    status.textContent = "Working…";
+    results.replaceChildren();
+    extractButton.disabled = true;
+    try {
+      const response = await fetch("/api/extract", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(mode === "demo"
+          ? {mode, case_id: exampleSelect.value}
+          : {mode, transcript: transcript.value})
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Request failed.");
+      render(data);
+      status.textContent = mode === "demo"
+        ? "Demo output loaded. To analyze your own transcript, configure a provider and switch to Use LLM."
+        : "Analysis complete.";
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      extractButton.disabled = false;
+    }
+  });
+
+  fetch("/api/examples")
+    .then(response => response.json())
+    .then(data => {
+      examples = data;
+      exampleSelect.replaceChildren(new Option("Choose a sample…", ""));
+      data.forEach(item => exampleSelect.add(new Option(item.title, item.id)));
+      exampleSelect.value = data[0]?.id || "";
+      exampleSelect.dispatchEvent(new Event("change"));
+    })
+    .catch(() => { exampleSelect.replaceChildren(new Option("Could not load examples", "")); });
+</script>
+</body>
+</html>

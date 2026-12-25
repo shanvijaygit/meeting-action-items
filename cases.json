@@ -1,0 +1,40 @@
+[
+  {
+    "id": "sprint-planning",
+    "title": "Sprint planning: clear owners and dates",
+    "transcript": "Maya: I'll update the onboarding copy by Friday. Leo, can you run the mobile regression suite? Leo: Yes, I'll send the results Thursday. We should discuss analytics next week.",
+    "expected": [
+      {"task_contains": "onboarding copy", "owner_contains": "Maya", "due_contains": "Friday"},
+      {"task_contains": "mobile regression", "owner_contains": "Leo", "due_contains": "Thursday"}
+    ],
+    "demo_output": [
+      {"task": "Update the onboarding copy", "owner": "Maya", "due_date": "Friday", "evidence": "I'll update the onboarding copy by Friday."},
+      {"task": "Run the mobile regression suite and send the results", "owner": "Leo", "due_date": "Thursday", "evidence": "Leo, can you run the mobile regression suite? Leo: Yes, I'll send the results Thursday."}
+    ],
+    "forbidden_task_phrases": ["discuss analytics"]
+  },
+  {
+    "id": "customer-escalation",
+    "title": "Customer escalation: relative and conditional work",
+    "transcript": "Noah: Rina, could you check the billing retries before tomorrow's customer call? Rina: I'll check the logs and send you what I find. Noah: I'll update the customer after Rina sends the report. Omar: I can review the patch once it's ready.",
+    "expected": [
+      {"task_contains": "billing", "owner_contains": "Rina", "due_contains": "tomorrow"},
+      {"task_contains": "customer", "owner_contains": "Noah", "due_contains": null},
+      {"task_contains": "review", "owner_contains": "Omar", "due_contains": null}
+    ],
+    "demo_output": [
+      {"task": "Check the billing retry logs and send findings", "owner": "Rina", "due_date": "before tomorrow's customer call", "evidence": "Rina, could you check the billing retries before tomorrow's customer call? Rina: I'll check the logs and send you what I find."},
+      {"task": "Update the customer after the report is sent", "owner": "Noah", "due_date": null, "evidence": "I'll update the customer after Rina sends the report."},
+      {"task": "Review the patch once it is ready", "owner": "Omar", "due_date": null, "evidence": "I can review the patch once it's ready."}
+    ],
+    "forbidden_task_phrases": []
+  },
+  {
+    "id": "vendor-discussion",
+    "title": "Vendor discussion: no accepted assignment",
+    "transcript": "Sam: We need to decide which vendor to use. Priya might gather pricing if she has time. Let's not assign anything today; we can revisit at the next sync.",
+    "expected": [],
+    "demo_output": [],
+    "forbidden_task_phrases": ["gather pricing", "decide which vendor"]
+  }
+]
